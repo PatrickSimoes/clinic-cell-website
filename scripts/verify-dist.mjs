@@ -108,6 +108,20 @@ const html = await readFile(path.join(dist, 'index.html'), 'utf8');
 const doc = parse(html, { comment: false });
 if (!deploy.isPublicUrl) warn('SITE_URL local: URLs absolutas apontam para este computador (normal em teste local)');
 
+/** JavaScript publicado (dist/assets/*.js): tudo o que está nele é público, mesmo sem aparecer na tela. */
+const assetsDir = path.join(dist, 'assets');
+const assetFiles = existsSync(assetsDir) ? await readdir(assetsDir) : [];
+const jsFiles = assetFiles.filter((f) => f.endsWith('.js'));
+const jsPublicado = (await Promise.all(jsFiles.map((f) => readFile(path.join(assetsDir, f), 'utf8')))).join('\n');
+
+/**
+ * O maior trecho de um texto sem aspas, barras ou quebras de linha: o bundle pode escapar esses
+ * caracteres, e o trecho continua igual dentro do JavaScript.
+ */
+function trechoSemEscape(texto) {
+  return texto.split(/["'`\\\n\r]/).reduce((maior, parte) => (parte.length > maior.length ? parte : maior), '');
+}
+
 // ---------------------------------------------------------------------------
 section('Imagem de compartilhamento (og-image, a mesma nos dois idiomas)');
 {
@@ -165,6 +179,8 @@ async function verificarPaginaInicial(id) {
   // -------------------------------------------------------------------------
   section(`${rotulo} — metadados`);
   check(doc.querySelector('html')?.getAttribute('lang') === idioma.lang, `html lang="${idioma.lang}"`);
+  // O navegador lê o idioma daqui (src/main.jsx): tradutores e extensões podem trocar o <html lang>.
+  check(doc.querySelector('#root')?.getAttribute('data-idioma') === id, `#root com data-idioma="${id}" (idioma para o React)`);
   check(!html.includes('<!--app-head-->') && !html.includes('<!--app-html-->'), 'marcadores de pré-renderização substituídos');
   const viewport = metaContent('meta[name="viewport"]') ?? '';
   check(viewport.includes('width=device-width') && !/user-scalable\s*=\s*no|maximum-scale\s*=\s*1(\.0)?\b/.test(viewport),
@@ -380,9 +396,13 @@ async function verificarPaginaInicial(id) {
     const publicadas = doc.querySelectorAll('#avaliacoes .review');
     check(publicadas.length === avaliacoesPublicadas.length,
       `${avaliacoesPublicadas.length} avaliação(ões) com permissão publicada(s)`, `${publicadas.length} na página`);
+    // Sem permissão, a avaliação não pode estar nem na página nem no JavaScript (que é público).
+    // O build já falha com ela no arquivo; aqui fica a segunda proteção.
     const textoDaPagina = doc.querySelector('#root')?.text ?? '';
     for (const a of avaliacoes.filter((x) => x.permissao !== true)) {
-      check(!textoDaPagina.includes(a.texto), `sem permissão, não publicada: ${a.id}`);
+      const marcas = [trechoSemEscape(a.texto ?? ''), a.nome].filter((m) => typeof m === 'string' && m.trim().length >= 3);
+      const vazou = marcas.some((m) => textoDaPagina.includes(m) || jsPublicado.includes(m));
+      check(!vazou, `sem permissão, fora da página e do JavaScript: ${a.id}`);
     }
     if (secao && avaliarNoGoogleUrl()) {
       const link = secao.querySelector(`a[href="${avaliarNoGoogleUrl()}"]`);
@@ -480,10 +500,8 @@ try {
 
 // ---------------------------------------------------------------------------
 section('Peso');
-const assetsDir = path.join(dist, 'assets');
-const assetFiles = existsSync(assetsDir) ? await readdir(assetsDir) : [];
 let jsGz = 0;
-for (const f of assetFiles.filter((f) => f.endsWith('.js'))) jsGz += gzipSync(await readFile(path.join(assetsDir, f))).length;
+for (const f of jsFiles) jsGz += gzipSync(await readFile(path.join(assetsDir, f))).length;
 const htmlGz = gzipSync(html).length;
 const htmlLabel = doc.querySelector('head style') ? 'HTML (com CSS embutido)' : 'HTML';
 console.log(`  · ${htmlLabel}: ${(Buffer.byteLength(html) / 1024).toFixed(1)} KB (${(htmlGz / 1024).toFixed(1)} KB gzip)`);

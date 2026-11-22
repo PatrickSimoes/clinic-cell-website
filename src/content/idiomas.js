@@ -31,7 +31,10 @@ export const IDIOMA_PADRAO = 'pt';
 /** Idiomas na ordem em que aparecem (o padrão primeiro). */
 export const listaDeIdiomas = Object.values(idiomas);
 
-/** Idioma de uma página pelo atributo lang do <html>: "es" → espanhol; qualquer outro → português. */
+/**
+ * Idioma pelo código do build ("pt", "es") ou pelo lang do <html> ("es", "pt-BR"):
+ * começa com "es" → espanhol; qualquer outro → português.
+ */
 export function idiomaPeloLang(lang) {
   return String(lang ?? '').toLowerCase().startsWith('es') ? 'es' : IDIOMA_PADRAO;
 }

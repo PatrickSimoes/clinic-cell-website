@@ -52,7 +52,9 @@ let template = await readFile(path.join(dist, 'index.html'), 'utf8');
 
 /** O <html> do index.html: o idioma de cada página entra aqui. */
 const HTML_LANG = '<html lang="pt-BR">';
-for (const marker of ['<!--app-head-->', '<!--app-html-->', HTML_LANG]) {
+/** O contêiner do React: a página (404) e o idioma que o navegador vai usar entram aqui. */
+const ROOT = '<div id="root">';
+for (const marker of ['<!--app-head-->', '<!--app-html-->', HTML_LANG, ROOT]) {
   if (!template.includes(marker)) throw new Error(`Marcador ${marker} não encontrado em dist/index.html`);
 }
 
@@ -126,19 +128,20 @@ function extractImagePreloads(appHtml) {
 
 /**
  * @param {'home' | '404'} page
- * @param {'pt' | 'es'} [idioma]  O navegador sabe o idioma pelo <html lang> (src/main.jsx).
+ * @param {'pt' | 'es'} [idioma]  O navegador lê o idioma do data-idioma do #root (src/main.jsx), e não
+ *   do <html lang>, que tradutores e extensões podem trocar antes de o React assumir a página.
  */
 function buildPage(page, idioma = 'pt') {
   const { body, links } = extractImagePreloads(render(page, idioma));
   const head = [fontPreloads, ...links, renderHead(page, { ...deploy, ogImageVersion }, idioma)]
     .filter(Boolean)
     .join('\n    ');
-  let html = template
+  const rootAttrs = `${page === '404' ? ' data-page="404"' : ''} data-idioma="${idioma}"`;
+  return template
     .replace(HTML_LANG, () => `<html lang="${idiomas[idioma].lang}">`)
+    .replace(ROOT, () => `<div id="root"${rootAttrs}>`)
     .replace('<!--app-head-->', () => head)
     .replace('<!--app-html-->', () => body);
-  if (page === '404') html = html.replace('<div id="root">', '<div id="root" data-page="404">');
-  return html;
 }
 
 for (const { id, caminho } of listaDeIdiomas) {

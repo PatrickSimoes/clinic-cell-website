@@ -9,7 +9,7 @@ const { cidade, bairro, uf } = site.endereco;
 
 export const seoEs = {
   home: {
-    title: `${site.nome} | Reparación de Celulares en ${cidade}`,
+    title: `Reparación de Celulares en ${cidade} | ${site.nome}`,
     description: `Reparación de celulares en ${cidade}, barrio ${bairro}: cambio de pantalla, batería y placa, con 90 días de garantía. Presupuesto por WhatsApp.`,
   },
   notFound: {

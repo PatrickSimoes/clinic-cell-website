@@ -68,6 +68,10 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      # Regras de validação dos dados (src/lib/validar-site.js): cada regra tem um caso que falha.
+      - name: Testes
+        run: npm test
+
       - name: Build de produção (com pré-renderização)
         run: npm run build
 
@@ -75,10 +79,11 @@ jobs:
         run: npm run verify
 
       # QA no navegador (axe, menu, hidratação, fontes...) com o Chrome do runner.
-      # Informativo por enquanto: falhas aparecem no log sem bloquear a publicação.
-      # timeout-minutes: um QA travado não pode estourar o tempo do job e bloquear o deploy.
-      - name: QA no navegador (informativo)
-        continue-on-error: true
+      # As conferências essenciais (erros de console e de hidratação, rolagem horizontal, axe,
+      # links do WhatsApp, conteúdo sem JavaScript, 404) barram a publicação. As demais aparecem
+      # como aviso no resumo da execução, sem bloquear.
+      # timeout-minutes: um QA travado falha em 10 minutos, sem esperar o limite do job.
+      - name: QA no navegador
         timeout-minutes: 10
         env:
           CHROME_PATH: /usr/bin/google-chrome
@@ -93,7 +98,8 @@ jobs:
   deploy:
     name: Publicar
     needs: build
-    if: github.event_name != 'pull_request'
+    # Só a main é publicada: um "Run workflow" em outra branch roda as verificações e para aqui.
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:

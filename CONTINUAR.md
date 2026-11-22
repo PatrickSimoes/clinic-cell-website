@@ -1,6 +1,6 @@
 # Continuar o site da ClinicCell em outra máquina
 
-Atualizado em 20/11/2026. Leia isto antes de mexer no projeto na máquina nova.
+Atualizado em 22/11/2026. Leia isto antes de mexer no projeto na máquina nova.
 Se for usar o Claude lá, peça primeiro: "leia o CONTINUAR.md e o docs/pendencias.md".
 
 Os detalhes técnicos estão no [README](README.md), no [design system](docs/design-system.md) e nas
@@ -25,22 +25,22 @@ Os detalhes técnicos estão no [README](README.md), no [design system](docs/des
      sudo apt install ./google-chrome-stable_current_amd64.deb
      ```
 
-   - Evite o `chrome-headless-shell` do Playwright (`~/.cache/ms-playwright`): com ele, em 20/11/2026,
-     o teste "nenhum foco escondido" falhou (voltando com Shift+Tab, o mapa fica fora da tela). Com o
-     Chrome normal, no computador anterior, o mesmo teste passava.
+   - Evite o `chrome-headless-shell` do Playwright (`~/.cache/ms-playwright`): com ele, o teste "nenhum
+     foco escondido" falha (voltando com Shift+Tab, o mapa fica fora da tela). Com o Chrome normal, aqui e
+     no GitHub, o mesmo teste passa. Esse teste é informativo: a falha aparece como aviso (!), não como erro.
 3. Python só é necessário se for refazer as fontes (`npm run fonts:subset`).
 4. Na pasta do projeto:
 
    ```bash
    npm ci           # instala exatamente as versões do package-lock
-   npm run check    # lint + build + verificação do site pronto
-   npm run qa       # testes no navegador (uns 3 minutos)
+   npm run check    # lint + testes + build + verificação do site pronto
+   npm run qa       # testes no navegador (uns 4 minutos)
    npm run dev      # site em http://localhost:5173 (espanhol em http://localhost:5173/es/)
    ```
 
 5. Resultado esperado:
-   - `check`: **"✓ Tudo certo, 2 aviso(s)"**. Os 2 avisos são normais: o título tem 69 caracteres, e o SITE_URL é local fora do GitHub.
-   - `qa`: **"✓ Tudo certo"**.
+   - `check`: **"✓ Tudo certo, 1 aviso(s)"**. O aviso é normal: o SITE_URL é local fora do GitHub.
+   - `qa`: **"✓ Tudo certo"**. Com o `chrome-headless-shell`: "✓ Nenhuma falha essencial; ! 1 falha(s) informativa(s)" (ver acima).
 
 ## 3. Regras que não estão no código
 
@@ -53,7 +53,7 @@ Os detalhes técnicos estão no [README](README.md), no [design system](docs/des
   - nota no Google;
   - número de aparelhos atendidos;
   - "laboratório próprio";
-  - avaliações de clientes inventadas ou sem permissão (só entram as reais, autorizadas pelo cliente, em `src/content/avaliacoes.js`);
+  - avaliações de clientes inventadas ou sem permissão (só entram as reais, autorizadas pelo cliente, em `src/content/avaliacoes.js`). Avaliação ainda sem permissão fica fora do projeto, nem com `permissao: false`: o repositório e o JavaScript do site são públicos, e o build falha;
   - prazo e preço;
   - "atendimento rápido": a loja escreveu no Google, mas é promessa de prazo e ficou de fora.
 - **Todo botão ou link que abre o WhatsApp é verde.** O teste no navegador reprova se algum não for.
@@ -106,17 +106,20 @@ Cuidados:
 
 Detalhes e "onde alterar" de cada item em [docs/pendencias.md](docs/pendencias.md).
 
-**Antes de publicar**
+**Publicação e presença no Google**
+- [x] Criar o repositório no GitHub e enviar o código (feito em 20/11/2026).
+- [x] Ativar o Pages e publicar (feito em 20/11/2026): https://patricksimoes.github.io/clinic-cell-website/
 - [ ] Testar no celular se os botões de WhatsApp abrem a conversa da ClinicCell (número `wa.me/554195079359`).
 - [ ] Decidir o endereço do site. Domínio próprio, como `cliniccell.com.br`, é o recomendado. Decida antes de cadastrar o site no Perfil do Google.
-- [x] Criar o repositório no GitHub e enviar o código (feito em 20/11/2026).
-- [ ] Ativar o Pages (Settings → Pages → Source: **GitHub Actions**) e rodar de novo o workflow "Publicar no GitHub Pages" ([README, seção 3](README.md#3-publicar-no-github-pages)). Em 20/11/2026 o site ainda não estava no ar.
+- [ ] Search Console: o arquivo de verificação já está publicado (`public/google3ed98a007a3f5f11.html`). Falta clicar em **Verificar** (propriedade "Prefixo do URL" com o endereço completo, terminando em `/clinic-cell-website/`), enviar o `sitemap.xml` e pedir a indexação de `/` e `/es/`.
+- [ ] Bing Webmaster Tools: importar o cadastro do Search Console.
+- [ ] Perfil da Empresa no Google: categoria principal, grafia do endereço e, depois de decidir o endereço do site, o link ([pendências](docs/pendencias.md), itens 4 e 5).
 
 **Pedir à loja**
 - [ ] Nota e link das avaliações no Google, para entrar na faixa de destaques.
 - [ ] Quantos aparelhos já foram atendidos (aproximado, como "+5.000").
 - [ ] Se tem "laboratório próprio".
-- [ ] Avaliações reais de clientes: texto, como o nome pode aparecer e a permissão de cada um. A seção já existe (hoje só com o convite para avaliar no Google): é só preencher `src/content/avaliacoes.js`.
+- [ ] Avaliações reais de clientes: texto, como o nome pode aparecer e a permissão de cada um. A seção já existe (hoje só com o convite para avaliar no Google): é só preencher `src/content/avaliacoes.js`, só com as que já têm permissão.
 - [ ] Se a loja consegue atender em espanhol. Hoje o site não promete isso, mas a página em espanhol manda as mensagens do WhatsApp em espanhol.
 - [ ] Pedir a alguém que fale espanhol (de preferência venezuelano) para ler a página `/es/` antes de divulgar.
 - [ ] Prazo e preço, se quiserem nas Dúvidas.
@@ -145,3 +148,14 @@ Detalhes e "onde alterar" de cada item em [docs/pendencias.md](docs/pendencias.m
 - Seção "Avaliações" entre Diferenciais e Localização: hoje só o convite com o botão "Avaliar no Google"; as avaliações reais entram por `src/content/avaliacoes.js`.
 - "Contato" sai da barra do topo entre 1024 e 1279 px (faltou espaço com o link de idioma).
 - `npm run check`: "✓ Tudo certo, 2 aviso(s)". `npm run qa` nesta máquina: tudo certo menos o teste "nenhum foco escondido", que já falhava antes das mudanças com o navegador de testes simplificado (ver seção 2).
+- Site publicado no GitHub Pages. Arquivo de verificação do Google Search Console em `public/`.
+- Auditoria de código e de SEO em [docs/auditoria.md](docs/auditoria.md).
+
+**22/11/2026: correções da auditoria**
+- Avaliação sem permissão: o build falha se ela estiver no arquivo, e o `verify` confere que nenhuma chegou à página ou ao JavaScript.
+- O idioma da página vem do `data-idioma` do `#root`. Um tradutor ou extensão que troque o `<html lang>` antes de o React assumir não muda mais o idioma da página (teste novo no QA).
+- QA no GitHub: as conferências essenciais (erros de console e de hidratação, rolagem horizontal, axe, links do WhatsApp, conteúdo sem JavaScript, 404) barram a publicação; as demais viram aviso.
+- `npm test`: 47 testes das regras que conferem os dados, também no CI.
+- html-validate também na página em espanhol. Publicação só a partir da `main`.
+- Title para o Google: "Conserto de Celular em São José dos Pinhais | ClinicCell" (o anterior tinha 69 caracteres); em espanhol, "Reparación de Celulares en São José dos Pinhais | ClinicCell".
+- `npm run check`: "✓ Tudo certo, 1 aviso(s)". `npm run qa` com o `chrome-headless-shell`: nenhuma falha essencial e 1 informativa (o foco no mapa, ver seção 2).

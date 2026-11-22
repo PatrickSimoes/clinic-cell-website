@@ -62,6 +62,8 @@ Já aparece na Localização, na resposta sobre horário das Dúvidas e nos dado
 
 **Decidir antes de cadastrar o site no Perfil da Empresa no Google.**
 
+Desde 20/11/2026 o site está no ar num repositório comum: `https://patricksimoes.github.io/clinic-cell-website/`. Serve para testar e para o Search Console, mas ainda não deve ir para o Perfil.
+
 O Google só mostra o ícone e o nome "ClinicCell" nos resultados para sites na **raiz** de um endereço. Em `https://<usuario>.github.io/<repositorio>/`, o resultado aparece com ícone genérico e o nome do servidor. Opções, todas sem mudar código:
 
 - **domínio próprio**, como `cliniccell.com.br` (recomendado): [README, seção 3](../README.md#domínio-próprio-ex-wwwcliniccellcombr);
@@ -146,7 +148,7 @@ Não ofereça desconto ou brinde em troca e não peça só a clientes satisfeito
 
 **Situação:** a seção "Avaliações" existe desde 20/11/2026, entre Diferenciais e Localização. Sem avaliações confirmadas, ela mostra só o convite "Já é cliente da ClinicCell?" com o botão "Avaliar no Google" (decisão do Patrick). Nenhuma avaliação de cliente aparece no site ainda.
 
-**Onde alterar:** `src/content/avaliacoes.js` (modelo no próprio arquivo e no [README](../README.md#avaliações-de-clientes)). Só entra avaliação com `permissao: true`. O texto vai como o cliente escreveu, em português, também na página em espanhol.
+**Onde alterar:** `src/content/avaliacoes.js` (modelo no próprio arquivo e no [README](../README.md#avaliações-de-clientes)). Só entra avaliação com `permissao: true`. A que ainda espera a permissão fica fora do projeto, nem com `permissao: false`: o repositório e o JavaScript do site são públicos, e o build falha. O texto vai como o cliente escreveu, em português, também na página em espanhol.
 
 ### 11. Prazo e preço nas Dúvidas
 

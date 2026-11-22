@@ -34,7 +34,10 @@ Antes de mexer, leia o [CONTINUAR.md](CONTINUAR.md) (estado atual e o que falta)
 - Dois idiomas: português (`/`) e espanhol (`/es/`). Todo texto novo entra nos dois (`textos.js` e
   `textos.es.js`; `es` em cada área de serviço; `whatsapp.mensagensEs`). Na página em espanhol, a mensagem do
   WhatsApp vai em espanhol. O build falha se faltar uma tradução.
-- Avaliações de clientes: só as reais, com permissão, em `src/content/avaliacoes.js`.
+- Avaliações de clientes: só as reais, com permissão, em `src/content/avaliacoes.js`. Avaliação sem permissão
+  não entra nem no arquivo (o repositório e o JavaScript do site são públicos); o build falha com `permissao: false`.
 - Tecnologia: React 19 + JavaScript + Vite, decisão do Patrick. Não migrar para TypeScript, Next ou Astro.
-- Depois de mudar código, rode `npm run check` e `npm run qa`. O esperado é "✓ Tudo certo, 2 aviso(s)" e
-  "✓ Tudo certo". Atualize o README e o `docs/` quando a mudança afetar o que está descrito lá.
+- Depois de mudar código, rode `npm run check` e `npm run qa`. O esperado é "✓ Tudo certo, 1 aviso(s)" (o aviso
+  é o SITE_URL local) e "✓ Tudo certo". Com o `chrome-headless-shell` do Playwright, o QA mostra
+  "✓ Nenhuma falha essencial; ! 1 falha(s) informativa(s)": o teste "nenhum foco escondido" falha só nesse
+  navegador. Atualize o README e o `docs/` quando a mudança afetar o que está descrito lá.

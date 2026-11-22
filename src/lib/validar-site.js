@@ -246,7 +246,16 @@ export function problemasNosDados(site, areas = [], { imagens, avaliacoes = [], 
       else if (a.origem !== 'google') erros.push(`${onde}: nota só existe nas avaliações do Google.`);
     }
     if (a?.data != null && !MES.test(a.data)) erros.push(`${onde}: data "${a.data}" inválida: use "AAAA-MM", ex.: "2026-03".`);
-    if (typeof a?.permissao !== 'boolean') erros.push(`${onde}: permissao precisa ser true ou false (sem aspas).`);
+    // Avaliação sem permissão não pode nem ficar no arquivo: o repositório e o JavaScript do site
+    // são públicos, então o nome e o texto do cliente seriam publicados mesmo sem aparecer na tela.
+    if (a?.permissao === false) {
+      erros.push(
+        `${onde}: avaliação sem permissão do cliente. Tire-a do arquivo e guarde fora do projeto até ele autorizar ` +
+          '(o repositório e o JavaScript do site são públicos).',
+      );
+    } else if (a?.permissao !== true) {
+      erros.push(`${onde}: permissao precisa ser true (sem aspas), depois que o cliente autorizar.`);
+    }
   });
 
   // Textos em espanhol com a mesma estrutura dos em português.

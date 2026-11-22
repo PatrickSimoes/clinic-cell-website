@@ -44,9 +44,10 @@ No modo `dev`:
 |---|---|
 | `npm run dev` | Servidor de desenvolvimento |
 | `npm run build` | Build de produção em `dist/`, com HTML pré-renderizado, 404, sitemap, robots e manifest |
-| `npm run check` | Lint + build + verify: o mesmo que o CI faz antes de publicar (exceto o endereço público) |
+| `npm run check` | Lint + testes + build + verify: o mesmo que o CI faz antes de publicar (exceto o endereço público e o QA no navegador) |
 | `npm run preview` | Serve o `dist/` localmente. Se o build usou `BASE_PATH`, rode o preview com o mesmo `BASE_PATH` |
 | `npm run lint` | Confere o código (ESLint) |
+| `npm test` | Testa as regras que conferem os dados (`src/lib/validar-site.js`): cada regra da lista da [seção 2](#2-editar-o-conteúdo) tem um caso que precisa ser reprovado (`tests/`) |
 | `npm run verify` | Confere o build: dados do site, SEO, links do WhatsApp, dados estruturados, sitemap, robots, HTML válido |
 | `npm run qa` | Testa o build no Chrome. Detalhes na [seção 6](#6-verificações-de-qualidade) |
 | `npm run lighthouse` | Lighthouse no celular e no desktop, com relatórios em `qa-output/lighthouse/` |
@@ -88,7 +89,7 @@ Todos os textos e dados ficam em **dois lugares**, `src/config/` e `src/content/
 - `confirmado` com aspas (`'true'` em vez de `true`);
 - uma área sem imagem em `src/assets/servicos/`;
 - uma tradução faltando: um texto de `textos.js` sem o equivalente em `textos.es.js` (ou o contrário), uma mensagem do WhatsApp sem a versão em espanhol, ou uma área de serviço sem `es` ou com um número diferente de serviços traduzidos;
-- uma avaliação mal preenchida: `id` repetido, sem nome ou texto, origem que não seja `'google'` ou `'whatsapp'`, nota fora de 1 a 5, data fora do formato `"AAAA-MM"` ou `permissao` com aspas.
+- uma avaliação mal preenchida: `id` repetido, sem nome ou texto, origem que não seja `'google'` ou `'whatsapp'`, nota fora de 1 a 5, data fora do formato `"AAAA-MM"` ou `permissao` diferente de `true` (com aspas, ausente ou `false`: avaliação sem permissão não pode ficar no arquivo, ver [Avaliações de clientes](#avaliações-de-clientes)).
 
 O build não sabe se um dado está **certo**: um número errado digitado igual nos três campos passa. Confira telefone e horários antes de publicar.
 
@@ -220,13 +221,15 @@ A seção "Avaliações" fica entre Diferenciais e Localização. As avaliaçõe
   origem: 'google',           // 'google' ou 'whatsapp'
   nota: 5,                    // opcional: estrelas do Google, de 1 a 5
   data: '2026-03',            // opcional: mês da avaliação
-  permissao: true,            // true só depois que o cliente autorizou
+  permissao: true,            // sempre true: a avaliação só entra aqui depois que o cliente autorizou
 },
 ```
 
+**Avaliação sem permissão fica fora do projeto**, nem com `permissao: false`. O repositório no GitHub e o JavaScript do site são públicos: o nome e o texto do cliente ficariam expostos mesmo sem aparecer na tela. Guarde a avaliação fora do projeto até o cliente autorizar. O build falha se encontrar `permissao: false`, e o `verify` confere que nenhuma avaliação sem permissão chegou à página ou ao JavaScript.
+
 - **Sem nenhuma avaliação** (hoje): a seção mostra só o convite "Já é cliente da ClinicCell?" com o botão "Avaliar no Google", que abre a página de avaliação da loja no Google (montada com o Place ID de `site.mapa.placeId`).
 - **Com avaliações:** o título vira "O que dizem os clientes da ClinicCell", as avaliações aparecem em linhas (duas colunas no computador), as mais recentes primeiro, e o botão continua no fim.
-- Avaliação com `permissao: false` não aparece. A seção entra no menu e no rodapé, mas não no header do computador (falta espaço).
+- A seção entra no menu e no rodapé, mas não no header do computador (falta espaço).
 - Na página em espanhol, o texto da avaliação continua em português, como o cliente escreveu, e a introdução avisa isso.
 - A nota não entra nos dados estruturados: o Google não mostra estrelas de avaliações que o próprio negócio publica sobre si.
 
@@ -268,7 +271,7 @@ O Google só mostra o ícone (favicon) e o nome "ClinicCell" nos resultados para
    git remote add origin https://github.com/<usuario>/<repositorio>.git
    git push -u origin main
    ```
-4. **Acompanhe o deploy** na aba **Actions**. O workflow "Publicar no GitHub Pages" roda lint, build, verificações, QA e publicação.
+4. **Acompanhe o deploy** na aba **Actions**. O workflow "Publicar no GitHub Pages" roda lint, testes, build, verificações, QA e publicação.
    - Se o push foi feito antes do passo 2, a primeira execução falha com "Get Pages site failed". É esperado: ative o Pages e rode de novo em Actions → Publicar no GitHub Pages → **Run workflow**.
 5. **Acesse o site** no endereço que o GitHub mostra.
 
@@ -331,7 +334,7 @@ Com domínio próprio, dá para colocar o Cloudflare (plano gratuito) na frente:
 2. Confira localmente:
    ```bash
    npm run dev      # visual
-   npm run check    # lint + build + verify, como o CI
+   npm run check    # lint + testes + build + verify, como o CI
    ```
 3. Envie para a branch `main`:
    ```bash
@@ -343,7 +346,7 @@ Com domínio próprio, dá para colocar o Cloudflare (plano gratuito) na frente:
 
 Mudanças só em arquivos `.md` ou em `docs/` não republicam o site.
 
-**Pull requests** para a `main` passam pelas mesmas verificações, sem publicar. O **Dependabot** (`.github/dependabot.yml`) abre uma vez por mês pull requests agrupados com atualizações das dependências e das actions.
+**Pull requests** para a `main` passam pelas mesmas verificações, sem publicar. Só a `main` é publicada: rodar o workflow à mão em outra branch faz as verificações e para antes da publicação. O **Dependabot** (`.github/dependabot.yml`) abre uma vez por mês pull requests agrupados com atualizações das dependências e das actions.
 
 **Republicação anual:** de 1º a 3 de janeiro, o workflow "Republicação anual" (`.github/workflows/republicacao-anual.yml`) dispara a publicação para atualizar o ano do copyright e a régua "2011 → hoje" no HTML. No navegador, o ano já é corrigido sozinho depois da virada, mesmo sem republicar.
 - Em repositórios públicos sem commits por 60 dias, o GitHub desativa workflows agendados. Ele fica num arquivo separado justamente para isso: só ele é desativado, nunca a publicação a cada push.
@@ -378,10 +381,11 @@ Mudanças só em arquivos `.md` ou em `docs/` não republicam o site.
 
 **Em todo deploy e pull request (CI):**
 - `npm run lint`;
+- `npm test`, que testa as regras de validação dos dados: cada regra da [seção 2](#2-editar-o-conteúdo) tem um caso que precisa ser reprovado;
 - `npm run build`, que interrompe o build se os dados de `site.js`, `servicos.js` ou `avaliacoes.js` estiverem mal preenchidos, inclusive se uma área de serviço estiver sem imagem ou se faltar uma tradução para o espanhol;
 - `npm run verify`, que confere, nas páginas em português e em espanhol:
   - dados editados à mão (WhatsApp, endereço, CEP, horários, redes sociais, serviços, avaliações e a tradução);
-  - `lang` da página, title e description no idioma certo;
+  - `lang` da página, `data-idioma` do `#root` (de onde o React lê o idioma), title e description no idioma certo;
   - canonical, versões em outros idiomas (`hreflang`) e Open Graph com URL absoluta, imagem existente, atualizada (telefone e endereço) e igual à registrada em `scripts/og-image.dados.json`;
   - CSS embutido e preload da fonte principal;
   - um único H1 e hierarquia de títulos;
@@ -393,11 +397,11 @@ Mudanças só em arquivos `.md` ou em `docs/` não republicam o site.
   - mapa do Google: único iframe da página, com título e sem `src` no HTML (não carrega na abertura), com endereço apontando para o CID do ponto;
   - JSON-LD (LocalBusiness com endereço, telefone e coordenadas; um catálogo por área, com os mesmos nomes de área e de serviço das áreas confirmadas, no idioma da página; sem nota nem avaliações);
   - serviços: cada área confirmada publicada, com os serviços na ordem do cadastro, e nenhuma área não confirmada no HTML;
-  - avaliações: só as com permissão, e o link "Avaliar no Google";
+  - avaliações: só as com permissão, nenhuma sem permissão na página nem no JavaScript, e o link "Avaliar no Google";
   - 404 com `noindex`;
   - sitemap (as duas páginas, com as versões em outros idiomas), robots e manifest;
-  - HTML válido (html-validate).
-- `npm run qa` com o Chrome do servidor do GitHub. Por enquanto é **informativo**: uma falha aparece no log, mas não bloqueia a publicação.
+  - HTML válido (html-validate) nas três páginas: português, espanhol e 404.
+- `npm run qa` com o Chrome do servidor do GitHub. As conferências **essenciais** barram a publicação: erros de console e de hidratação, rolagem horizontal, arquivos que não carregam, axe, links do WhatsApp (verdes e no idioma da página), conteúdo sem JavaScript e a 404. As demais são **informativas**: aparecem como aviso no resumo da execução, sem bloquear.
 
 **Localmente, antes de mudanças grandes:**
 - `npm run qa` testa no Chrome:
@@ -406,6 +410,7 @@ Mudanças só em arquivos `.md` ou em `docs/` não republicam o site.
   - mapa do Google, trocado por uma página local mínima (o QA não depende da rede): com título, no ponto da loja (CID) e carregado só perto da Localização, nem na abertura nem a duas telas de distância;
   - todo botão ou link que abre o WhatsApp em verde (home em português e em espanhol, e 404);
   - página em espanhol: larguras de tela, erros, axe, mensagens do WhatsApp em espanhol e troca de idioma nos dois sentidos;
+  - as duas páginas continuam no próprio idioma mesmo se um tradutor ou uma extensão trocar o `<html lang>` antes de o React assumir;
   - header do computador numa linha só (1024, 1100 e 1280 px, nos dois idiomas);
   - seção Avaliações com o link "Avaliar no Google" e no menu;
   - axe-core no topo da página, com a barra fixa do WhatsApp visível, com o menu aberto e depois do "Copiar endereço";
@@ -419,7 +424,7 @@ Mudanças só em arquivos `.md` ou em `docs/` não republicam o site.
   - fontes web realmente aplicadas e deslocamento de layout (CLS) com a fonte chegando atrasada;
   - 404.
 
-  Gera screenshots em `qa-output/screens/`.
+  No relatório, ✗ é falha essencial (o comando sai com erro) e ! é falha informativa. Gera screenshots em `qa-output/screens/`.
 - `npm run lighthouse`: desempenho, acessibilidade, boas práticas e SEO.
 
 Para rodar `qa` e `lighthouse` com o mesmo base path do build, use `BASE_PATH=nome-do-repo/ npm run qa` (Git Bash) ou `$env:BASE_PATH='/nome-do-repo/'; npm run qa` (PowerShell).
@@ -433,7 +438,7 @@ Para rodar `qa` e `lighthouse` com o mesmo base path do build, use `BASE_PATH=no
   workflows/deploy.yml               verificações e publicação no GitHub Pages
   workflows/republicacao-anual.yml   republica todo começo de ano (ano do copyright)
   dependabot.yml                     atualizações mensais de dependências e actions
-docs/                          briefing original, design system, pendências com o proprietário
+docs/                          briefing original, design system, pendências com o proprietário, auditoria (código e SEO)
 public/                        favicons, ícones, og-image.jpg, logo pública (copiados como estão)
 scripts/
   prerender.mjs                valida os dados e gera o HTML final (português e espanhol), 404, sitemap, robots e manifest
@@ -456,6 +461,7 @@ src/
   assets/      logo original e versões geradas, fontes, imagens das áreas de serviço (servicos/), foto opcional
   main.jsx     entrada do navegador (hidratação)
   entry-server.jsx   entrada do build (pré-renderização)
+tests/                         testes das regras de validação dos dados (npm test)
 ```
 
 **Como o build funciona:**
@@ -463,7 +469,7 @@ src/
 2. `vite build --ssr` gera o renderizador.
 3. `scripts/prerender.mjs`:
    - confere os dados de `site.js`, `servicos.js` e `avaliacoes.js` e a tradução para o espanhol, inclusive se cada área de serviço tem imagem;
-   - monta `dist/index.html`, `dist/es/index.html` e `dist/404.html` com o conteúdo completo e o `<head>` de SEO (o idioma vai no `<html lang>`, e o navegador o lê de lá);
+   - monta `dist/index.html`, `dist/es/index.html` e `dist/404.html` com o conteúdo completo e o `<head>` de SEO. O idioma vai no `<html lang>` e no `data-idioma` do `#root`; o navegador lê o segundo, porque tradutores e extensões podem trocar o `<html lang>` antes de o React assumir;
    - embute o CSS (pequeno) no HTML e faz preload da fonte do título;
    - versiona a URL da imagem de compartilhamento.
 

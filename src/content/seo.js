@@ -9,7 +9,8 @@ const { cidade, bairro, uf } = site.endereco;
 
 export const seo = {
   home: {
-    title: `${site.nome} | Assistência Técnica de Celulares em ${cidade}`,
+    // Até 60 caracteres, para o Google não cortar o nome da cidade no celular.
+    title: `Conserto de Celular em ${cidade} | ${site.nome}`,
     description: `Conserto de celular em ${cidade}, no bairro ${bairro}: troca de tela, bateria e reparo em placa, com garantia de 90 dias. Orçamento pelo WhatsApp.`,
   },
   notFound: {

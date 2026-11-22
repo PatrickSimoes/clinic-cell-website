@@ -3,8 +3,11 @@
  *
  * REGRA (nada inventado): só entra avaliação real, com o texto exatamente como o cliente
  * escreveu (no Google ou no WhatsApp) e com a permissão dele para publicar no site.
- * - Sem nenhuma avaliação com `permissao: true`, a seção mostra só o convite para avaliar a loja
- *   no Google.
+ * - Avaliação sem permissão NÃO entra neste arquivo, nem com `permissao: false`: o repositório e o
+ *   JavaScript do site são públicos, e o nome e o texto do cliente ficariam expostos mesmo sem
+ *   aparecer na tela. Guarde-a fora do projeto até o cliente autorizar. O build falha com
+ *   `permissao: false`.
+ * - Sem nenhuma avaliação, a seção mostra só o convite para avaliar a loja no Google.
  * - O texto é publicado em português, como foi escrito, também na página em espanhol (marcado
  *   como português para os leitores de tela).
  * - A nota não entra nos dados estruturados: o Google não mostra estrelas de avaliações que o
@@ -32,7 +35,7 @@
  * @property {'google' | 'whatsapp'} origem  Onde o cliente escreveu.
  * @property {number} [nota]      Estrelas dadas no Google, de 1 a 5 (só nas avaliações do Google).
  * @property {string} [data]      Mês da avaliação, no formato "AAAA-MM" (ex.: "2026-03").
- * @property {boolean} permissao  `true` só depois que o cliente autorizou a publicação no site.
+ * @property {true} permissao     Sempre `true`: a avaliação só entra aqui depois que o cliente autorizou.
  */
 
 /** @type {Avaliacao[]} */

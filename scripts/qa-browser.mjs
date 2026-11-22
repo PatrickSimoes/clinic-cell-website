@@ -12,7 +12,13 @@
  * flutuante), texto ampliado, zoom de 400%, tradução automática do navegador, fontes aplicadas e
  * CLS com a fonte chegando atrasada.
  * A página em espanhol (/es/) passa pelas larguras de tela, pelo axe, pelos links do WhatsApp
- * (mensagem em espanhol, botões verdes) e pela troca de idioma nos dois sentidos.
+ * (mensagem em espanhol, botões verdes) e pela troca de idioma nos dois sentidos. As duas páginas
+ * continuam no próprio idioma mesmo se o <html lang> for trocado antes de o React assumir.
+ *
+ * Conferências essenciais (✗) barram a publicação no CI: erros de console e de hidratação,
+ * rolagem horizontal, arquivos que não carregam, axe, links do WhatsApp, conteúdo sem JavaScript
+ * e a 404. As demais são informativas (!): aparecem no relatório e como aviso no GitHub Actions,
+ * sem impedir a publicação. O comando sai com erro só se uma essencial falhar.
  * Screenshots e relatório ficam em qa-output/ (ignorado pelo git).
  *
  * Navegador: defina CHROME_PATH se ele não for encontrado automaticamente.
@@ -64,11 +70,30 @@ const MENSAGENS = {
 const doisQuadros = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 
 const results = [];
-let failures = 0;
-function record(ok, msg, detail) {
-  results.push({ ok, msg, detail });
-  if (!ok) failures++;
-  console.log(`  ${ok ? '✓' : '✗'} ${msg}${!ok && detail ? ` — ${typeof detail === 'string' ? detail : JSON.stringify(detail)}` : ''}`);
+/** Falhas essenciais barram a publicação (o CI para); as informativas só aparecem como aviso. */
+const falhas = { essenciais: 0, informativas: 0 };
+/**
+ * Registra uma conferência. Por padrão ela é informativa: a falha aparece no relatório (e, no
+ * GitHub Actions, como aviso no resumo da execução), mas não impede a publicação.
+ * Use `essencial()` para as que barram a publicação.
+ */
+function record(ok, msg, detail, { essencial: barra = false } = {}) {
+  results.push({ ok, msg, detail, essencial: barra });
+  if (!ok) falhas[barra ? 'essenciais' : 'informativas']++;
+  const marca = ok ? '✓' : barra ? '✗' : '!';
+  console.log(`  ${marca} ${msg}${!ok && detail ? ` — ${typeof detail === 'string' ? detail : JSON.stringify(detail)}` : ''}`);
+  if (!ok && !barra && process.env.GITHUB_ACTIONS) {
+    const texto = msg.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
+    console.log(`::warning title=QA (informativo)::${texto}`);
+  }
+}
+/**
+ * Conferência essencial: se falhar, o site não é publicado. São as que não dependem de detalhe
+ * de ambiente: erros de console e de hidratação, rolagem horizontal, arquivos que não carregam,
+ * axe, links do WhatsApp (verdes e no idioma da página), conteúdo sem JavaScript e a 404.
+ */
+function essencial(ok, msg, detail) {
+  record(ok, msg, detail, { essencial: true });
 }
 const note = (msg) => console.log(`  · ${msg}`);
 
@@ -168,9 +193,9 @@ async function main() {
           .map((el) => `${el.tagName.toLowerCase()}.${[...el.classList].join('.')}`);
         return { scrollWidth: doc.scrollWidth, culprits };
       }, vp.width);
-      record(!overflow, `${vp.name}: sem rolagem horizontal`, overflow);
-      record(errors.length === 0, `${vp.name}: sem erros de console/hidratação`, errors.slice(0, 3));
-      record(failed.length === 0, `${vp.name}: sem requisições com falha`, failed.slice(0, 3));
+      essencial(!overflow, `${vp.name}: sem rolagem horizontal`, overflow);
+      essencial(errors.length === 0, `${vp.name}: sem erros de console/hidratação`, errors.slice(0, 3));
+      essencial(failed.length === 0, `${vp.name}: sem requisições com falha`, failed.slice(0, 3));
       record(external.length === 0, `${vp.name}: nenhuma requisição a terceiros`, external.slice(0, 3));
       await page.screenshot({ path: path.join(out, 'screens', `${vp.name}.png`), fullPage: true });
       await context.close();
@@ -181,7 +206,7 @@ async function main() {
     for (const vp of [MOBILE, DESKTOP]) {
       const { context, page } = await openPage(browser, baseUrl, vp);
       const { raw, violations } = await axeViolations(page);
-      record(violations.length === 0, `${vp.name}: 0 violações axe (topo da página)`, violations);
+      essencial(violations.length === 0, `${vp.name}: 0 violações axe (topo da página)`, violations);
       await writeFile(path.join(out, `axe-${vp.name}.json`), JSON.stringify(raw, null, 2));
       await context.close();
     }
@@ -194,7 +219,7 @@ async function main() {
       });
       const axeState = async (label) => {
         const { violations } = await axeViolations(page);
-        record(violations.length === 0, `${MOBILE.name}: 0 violações axe ${label}`, violations);
+        essencial(violations.length === 0, `${MOBILE.name}: 0 violações axe ${label}`, violations);
       };
       await mostrarBotaoFlutuante(page);
       await axeState('com o botão flutuante do WhatsApp visível');
@@ -242,7 +267,7 @@ async function main() {
       record(/copiar endere/i.test(await copy.innerText()), 'rótulo volta a "Copiar endereço" depois de 4 s', await copy.innerText());
       record(JSON.stringify(antes) === JSON.stringify(confirmado) && JSON.stringify(antes) === JSON.stringify(voltou),
         '"Copiar endereço" não desloca a página (confirmação e volta do rótulo)', { antes, confirmado, voltou });
-      record(errors.length === 0, 'interações sem erros de console', errors.slice(0, 3));
+      essencial(errors.length === 0, 'interações sem erros de console', errors.slice(0, 3));
       await context.close();
     }
 
@@ -441,11 +466,11 @@ async function main() {
         text: (a.getAttribute('aria-label') || a.textContent || '').replace(/\s+/g, ' ').trim(),
         visible: a.getBoundingClientRect().width > 0,
       })));
-      record(wa.length > 0, `${wa.length} links de WhatsApp`);
+      essencial(wa.length > 0, `${wa.length} links de WhatsApp`);
       for (const l of wa) {
         const u = new URL(l.href);
         const okLink = u.pathname === `/${site.whatsapp.numero}` && MENSAGENS.pt.has(u.searchParams.get('text') ?? '') && l.target === '_blank' && l.rel.includes('noopener');
-        record(okLink, `"${l.text.slice(0, 50)}" → mensagem: "${(u.searchParams.get('text') ?? '').slice(0, 60)}…"`, l);
+        essencial(okLink, `"${l.text.slice(0, 50)}" → mensagem: "${(u.searchParams.get('text') ?? '').slice(0, 60)}…"`, l);
       }
       // Acesso ao WhatsApp em qualquer ponto da rolagem (celular)
       const positions = [0.25, 0.5, 0.75, 1];
@@ -481,9 +506,9 @@ async function main() {
     {
       const { context, page } = await openPage(browser, baseUrl, { ...MOBILE, javaScriptEnabled: false });
       const h1 = await page.locator('h1').first().textContent().catch(() => null);
-      record(Boolean(h1), 'conteúdo aparece sem JavaScript (HTML pré-renderizado)', h1);
+      essencial(Boolean(h1), 'conteúdo aparece sem JavaScript (HTML pré-renderizado)', h1);
       const waCount = await page.locator('a[href^="https://wa.me/"]').count();
-      record(waCount > 0, `links de WhatsApp funcionam sem JavaScript (${waCount})`);
+      essencial(waCount > 0, `links de WhatsApp funcionam sem JavaScript (${waCount})`);
       const st = await page.evaluate(fallbackState);
       record(st.link && !st.button && !st.copy, 'sem JavaScript: link "Menu" visível; botão "Menu" e "Copiar endereço" ocultos', st);
       await page.screenshot({ path: path.join(out, 'screens', 'sem-javascript-390.png'), fullPage: false });
@@ -790,7 +815,7 @@ async function main() {
           .map((a) => `${a.className}: ${a.textContent.trim().slice(0, 30)}`);
         return { total: links.length, fora };
       });
-      record(st.total > 0 && st.fora.length === 0,
+      essencial(st.total > 0 && st.fora.length === 0,
         `${vp.name}${url.endsWith('404.html') ? ' (404)' : url.endsWith('/es/') ? ' (espanhol)' : ''}: todos os ${st.total} botões e links do WhatsApp em verde`, st.fora.slice(0, 4));
       await context.close();
     }
@@ -887,9 +912,9 @@ async function main() {
         scrollWidth: document.documentElement.scrollWidth,
         largura: width,
       }), vp.width);
-      record(st.lang === 'es' && st.h1 === textosEs.hero.titulo && st.scrollWidth <= vp.width,
+      essencial(st.lang === 'es' && st.h1 === textosEs.hero.titulo && st.scrollWidth <= vp.width,
         `${vp.name} (espanhol): página em espanhol, sem rolagem horizontal`, st);
-      record(errors.length === 0, `${vp.name} (espanhol): sem erros de console/hidratação`, errors.slice(0, 3));
+      essencial(errors.length === 0, `${vp.name} (espanhol): sem erros de console/hidratação`, errors.slice(0, 3));
       record(failed.length === 0 && external.length === 0, `${vp.name} (espanhol): sem requisições com falha nem a terceiros`,
         [...failed, ...external].slice(0, 3));
       await page.screenshot({ path: path.join(out, 'screens', `es-${vp.name}.png`), fullPage: true });
@@ -898,7 +923,7 @@ async function main() {
     for (const vp of [MOBILE, DESKTOP]) {
       const { context, page } = await openPage(browser, urlEs, vp);
       const { violations } = await axeViolations(page);
-      record(violations.length === 0, `${vp.name} (espanhol): 0 violações axe (topo da página)`, violations);
+      essencial(violations.length === 0, `${vp.name} (espanhol): 0 violações axe (topo da página)`, violations);
       await context.close();
     }
     {
@@ -906,11 +931,11 @@ async function main() {
       const { context, page } = await openPage(browser, urlEs, { ...MOBILE, reducedMotion: 'reduce' });
       await mostrarBotaoFlutuante(page);
       let { violations } = await axeViolations(page);
-      record(violations.length === 0, `${MOBILE.name} (espanhol): 0 violações axe com o botão flutuante visível`, violations);
+      essencial(violations.length === 0, `${MOBILE.name} (espanhol): 0 violações axe com o botão flutuante visível`, violations);
       await page.locator('header button[aria-controls]').click();
       await page.waitForTimeout(300);
       ({ violations } = await axeViolations(page));
-      record(violations.length === 0, `${MOBILE.name} (espanhol): 0 violações axe com o menu aberto`, violations);
+      essencial(violations.length === 0, `${MOBILE.name} (espanhol): 0 violações axe com o menu aberto`, violations);
       await context.close();
     }
     {
@@ -918,7 +943,7 @@ async function main() {
       const { context, page } = await openPage(browser, urlEs, MOBILE);
       const naPagina = await page.$$eval('a[href^="https://wa.me/"]', (els) => els.map((a) => new URL(a.href).searchParams.get('text') ?? ''));
       const fora = naPagina.filter((t) => !MENSAGENS.es.has(t));
-      record(naPagina.length > 0 && fora.length === 0, `espanhol: os ${naPagina.length} links do WhatsApp com mensagem em espanhol`,
+      essencial(naPagina.length > 0 && fora.length === 0, `espanhol: os ${naPagina.length} links do WhatsApp com mensagem em espanhol`,
         fora.slice(0, 3).map((t) => t.slice(0, 60)));
       await context.close();
     }
@@ -936,6 +961,41 @@ async function main() {
       const naPt = await page.evaluate(() => ({ lang: document.documentElement.lang, h1: document.querySelector('h1')?.textContent.trim() }));
       record(visivelEs && visivelPt && naEs.lang === 'es' && naEs.h1 === textosEs.hero.titulo && naPt.lang === 'pt-BR' && naPt.h1 === textos.hero.titulo,
         `${vp.name}: "ES" no header abre a página em espanhol e "PT" volta à em português`, { visivelEs, visivelPt, naEs, naPt });
+      await context.close();
+    }
+    for (const [url, outroLang, esperado] of [
+      [baseUrl, 'es', textos.hero.titulo],
+      [urlEs, 'pt-BR', textosEs.hero.titulo],
+    ]) {
+      // Um tradutor ou uma extensão troca o <html lang> antes de o React assumir: a página continua
+      // no próprio idioma (o React lê o data-idioma do #root) e sem erro de hidratação.
+      const context = await browser.newContext({ viewport: { width: MOBILE.width, height: MOBILE.height } });
+      const page = await context.newPage();
+      const errors = [];
+      page.on('console', (m) => {
+        if (m.type() === 'error') errors.push(m.text());
+      });
+      page.on('pageerror', (e) => errors.push(e.message));
+      let liberar;
+      const segurar = new Promise((resolve) => {
+        liberar = resolve;
+      });
+      await page.route(BUNDLE_JS, async (route) => {
+        await segurar;
+        await route.continue();
+      });
+      await page.goto(url, { waitUntil: 'commit' });
+      await page.waitForSelector('h1', { state: 'attached' });
+      await page.evaluate((lang) => {
+        document.documentElement.lang = lang;
+      }, outroLang);
+      liberar();
+      await page.waitForFunction(() => document.documentElement.classList.contains('is-hydrated'), null, { timeout: 15000 });
+      await page.waitForTimeout(300);
+      const h1 = await page.evaluate(() => document.querySelector('h1')?.textContent.trim());
+      essencial(h1 === esperado && errors.length === 0,
+        `${url === urlEs ? 'espanhol' : 'português'}: com o <html lang> trocado antes do React, a página continua no idioma, sem erro de hidratação`,
+        { h1, errors: errors.slice(0, 2) });
       await context.close();
     }
     for (const url of [baseUrl, urlEs]) {
@@ -970,8 +1030,8 @@ async function main() {
     console.log('\nPágina 404');
     {
       const { context, page, errors } = await openPage(browser, `${baseUrl}404.html`, VIEWPORTS[7]);
-      record((await page.locator('h1').count()) === 1, '404 renderiza um H1');
-      record(errors.length === 0, '404 sem erros de console/hidratação', errors.slice(0, 3));
+      essencial((await page.locator('h1').count()) === 1, '404 renderiza um H1');
+      essencial(errors.length === 0, '404 sem erros de console/hidratação', errors.slice(0, 3));
       const home = page.locator(`main a[href="${new URL(baseUrl).pathname}"]`).first();
       record((await home.count()) > 0, '404 tem link para a página inicial');
       record((await page.locator('.site-footer.has-spine, .site-footer__terminal').count()) === 0,
@@ -995,8 +1055,14 @@ async function main() {
   }
 
   await writeFile(path.join(out, 'relatorio.json'), JSON.stringify(results, null, 2));
-  console.log(`\n${failures ? `✗ ${failures} falha(s)` : '✓ Tudo certo'} — screenshots em qa-output/screens`);
-  process.exit(failures ? 1 : 0);
+  const { essenciais, informativas } = falhas;
+  const resumo = essenciais
+    ? `✗ ${essenciais} falha(s) essencial(is)${informativas ? ` e ${informativas} informativa(s)` : ''}`
+    : informativas
+      ? `✓ Nenhuma falha essencial; ! ${informativas} falha(s) informativa(s)`
+      : '✓ Tudo certo';
+  console.log(`\n${resumo} — screenshots em qa-output/screens`);
+  process.exit(essenciais ? 1 : 0);
 }
 
 main().catch((e) => {
